@@ -1,0 +1,159 @@
+name: booster-reports
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: '3' }
+
+x-backend: &backend
+  DATABASE_URL: postgresql://booster:${POSTGRES_PASSWORD:?rode ./infra/new-env.sh}@postgres:5432/booster
+  REDIS_URL: redis://redis:6379
+  S3_ENDPOINT: http://storage:8333
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?rode ./infra/new-env.sh}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?rode ./infra/new-env.sh}
+
+services:
+  # A única porta aberta, e só para esta máquina: sem login, quem chega nela vê tudo.
+  traefik:
+    <<: *service
+    image: traefik:v3.8.2
+    command:
+      - --entrypoints.web.address=:8080
+      - --providers.file.filename=/etc/traefik/routes.yml
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+    ports: ['127.0.0.1:${BOOSTER_PORT:-8088}:8080']
+    volumes: ['./infra/traefik/routes.yml:/etc/traefik/routes.yml:ro']
+    networks: [entry, local-edge]
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 128m
+
+  web:
+    <<: *service
+    build: { context: ., dockerfile: infra/Dockerfile, target: web }
+    networks: [local-edge]
+    cap_drop: [ALL]
+    mem_limit: 64m
+
+  api:
+    <<: *service
+    image: booster-reports-api
+    build: { context: ., dockerfile: infra/Dockerfile, target: api }
+    init: true
+    environment:
+      <<: *backend
+      PUBLIC_URL: http://localhost:${BOOSTER_PORT:-8088}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+    depends_on: &ready
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      storage: { condition: service_healthy }
+    networks: [local-edge, data]
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 512m
+
+  # Os geradores de PDF. Cada um usa um núcleo e faz um PDF por vez.
+  worker:
+    <<: *service
+    image: booster-reports-api
+    pull_policy: never
+    command: [node, dist/worker.js]
+    # Sem isto o gerador seria o processo 1, e a demonstração não conseguiria derrubá-lo.
+    init: true
+    environment:
+      <<: *backend
+      GOTENBERG_URL: http://gotenberg:3000
+    deploy:
+      replicas: ${WORKERS:-2}
+    depends_on:
+      <<: *ready
+      api: { condition: service_healthy }
+      gotenberg: { condition: service_started }
+    networks: [data, render]
+    read_only: true
+    cap_drop: [ALL]
+    cpus: 1
+    mem_limit: 1g
+
+  # O motor de reserva. Sem internet e sem JavaScript: só recebe HTML dos geradores.
+  gotenberg:
+    <<: *service
+    image: gotenberg/gotenberg:9.15.0-chromium
+    command: [gotenberg, --chromium-disable-javascript=true, --chromium-auto-start=false]
+    networks: [render]
+    cap_drop: [ALL]
+    mem_limit: 1536m
+
+  migrate:
+    build: { context: ., dockerfile: infra/Dockerfile, target: migrate }
+    environment: { DATABASE_URL: "postgresql://booster:${POSTGRES_PASSWORD}@postgres:5432/booster" }
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [data]
+    logging: *logging
+
+  postgres:
+    <<: *service
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: booster
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: booster
+    volumes: ['local-postgres:/var/lib/postgresql']
+    healthcheck:
+      test: [CMD, pg_isready, --username=booster, --host=127.0.0.1]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+    networks: [data]
+    mem_limit: 512m
+
+  redis:
+    <<: *service
+    image: redis:8.6-alpine
+    # `noeviction`: com a memória cheia, recusar é melhor do que perder pedido da fila.
+    command: [redis-server, --appendonly, 'yes', --maxmemory, 192mb, --maxmemory-policy, noeviction]
+    volumes: ['local-redis:/data']
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 10s
+      start_period: 10s
+      start_interval: 1s
+    networks: [data]
+    mem_limit: 256m
+
+  # Guarda os PDFs. Fala o protocolo S3, então pode dar lugar ao R2 ou ao S3 sem mudar código.
+  storage:
+    <<: *service
+    image: chrislusf/seaweedfs:4.58
+    command: [mini, -dir=/data, -bucket=booster, -admin.ui=false, -webdav=false]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+    volumes: ['local-storage:/data']
+    healthcheck:
+      test: [CMD, curl, --silent, --fail, 'http://127.0.0.1:8333/healthz']
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+    networks: [data]
+    mem_limit: 512m
+
+networks:
+  entry:
+  local-edge: { internal: true }
+  data: { internal: true }
+  render: { internal: true }
+
+volumes:
+  local-postgres:
+  local-redis:
+  local-storage:

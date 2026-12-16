@@ -1,0 +1,47 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Relatório salvo: o desenho e a última planilha usada.
+model Report {
+  id        String   @id @default(uuid())
+  name      String
+  doc       Json
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([updatedAt])
+}
+
+enum PdfStatus {
+  waiting
+  done
+  failed
+}
+
+/// PDF pedido. A linha e o arquivo somem juntos quando o prazo acaba.
+model Pdf {
+  id         String    @id
+  /// Resumo do conteúdo: pedir o mesmo relatório de novo devolve o mesmo arquivo.
+  hash       String
+  name       String
+  status     PdfStatus @default(waiting)
+  rows       Int
+  pages      Int?
+  engine     String?
+  renderMs   Int?
+  createdAt  DateTime  @default(now())
+  finishedAt DateTime?
+  expiresAt  DateTime
+
+  @@index([hash])
+  @@index([expiresAt])
+}

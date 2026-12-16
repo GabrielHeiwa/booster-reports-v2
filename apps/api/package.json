@@ -1,0 +1,39 @@
+{
+  "name": "@booster/api",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "generate": "prisma generate",
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "check": "prisma generate && tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "migrate": "prisma migrate deploy"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1191.0",
+    "@booster/core": "workspace:*",
+    "@nestjs/bullmq": "12.0.2",
+    "@nestjs/common": "12.7.2",
+    "@nestjs/core": "12.7.2",
+    "@nestjs/platform-express": "12.7.2",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "bullmq": "6.7.15",
+    "ioredis": "6.2.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/node": "catalog:",
+    "prisma": "7.10.1",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

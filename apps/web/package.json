@@ -1,0 +1,26 @@
+{
+  "name": "@booster/web",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "check": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@booster/core": "workspace:*",
+    "pdfjs-dist": "catalog:",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "catalog:",
+    "vite": "8.4.4"
+  }
+}
