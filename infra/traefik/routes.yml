@@ -1,0 +1,30 @@
+# Rotas em arquivo, e não em etiquetas dos contêineres: assim o Traefik
+# não precisa do acesso ao Docker, que equivale a acesso total à máquina.
+http:
+  routers:
+    api:
+      rule: PathPrefix(`/api/`)
+      entryPoints: [web]
+      middlewares: [api-rate]
+      service: api
+    web:
+      rule: PathPrefix(`/`)
+      entryPoints: [web]
+      middlewares: [compress]
+      service: web
+
+  middlewares:
+    api-rate:
+      rateLimit:
+        average: 20
+        burst: 60
+    compress:
+      compress: {}
+
+  services:
+    api:
+      loadBalancer:
+        servers: [{ url: 'http://api:3000' }]
+    web:
+      loadBalancer:
+        servers: [{ url: 'http://web:8080' }]
