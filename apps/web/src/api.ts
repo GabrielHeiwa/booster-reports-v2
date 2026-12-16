@@ -1,12 +1,5 @@
 import type { ReportInput } from '@booster/core';
 
-export interface Session {
-  user: { name: string; email: string; picture: string | null } | null;
-  limit: { used: number; max: number; period: 'hour' | 'month' };
-  /** `null` quando o servidor não tem o login configurado. */
-  googleClientId: string | null;
-}
-
 export interface Pdf {
   id: string;
   status: 'waiting' | 'done' | 'failed';
@@ -27,8 +20,6 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
-    /** O limite de PDFs acabou: tentar de novo agora não resolve. */
-    readonly limit = false,
   ) {
     super(message);
   }
@@ -40,13 +31,13 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
     response = await fetch(`/api/${path}`, init);
   } catch (error) {
     if (init.signal?.aborted) throw error;
-    throw new ApiError(0, 'Sem conexão com o servidor. Confira a internet e tente de novo.');
+    throw new ApiError(0, 'O Booster Reports não respondeu. Confira se ele está rodando e tente de novo.');
   }
   if (response.ok) return response;
   if (response.status === 413) throw new ApiError(413, 'O relatório ficou grande demais. Diminua as imagens ou a planilha.');
-  const body = (await response.json().catch(() => null)) as { message?: unknown; code?: string } | null;
+  const body = (await response.json().catch(() => null)) as { message?: unknown } | null;
   if (response.status < 500 && typeof body?.message === 'string') {
-    throw new ApiError(response.status, body.message, body.code === 'limit');
+    throw new ApiError(response.status, body.message);
   }
   if (response.status === 429) throw new ApiError(429, 'Muitos pedidos seguidos. Espere alguns segundos e tente de novo.');
   throw new ApiError(response.status, 'O servidor não conseguiu responder agora. Tente de novo em instantes.');
@@ -61,10 +52,6 @@ const json = (method: string, body: unknown, signal?: AbortSignal): RequestInit 
 const read = async <T>(response: Promise<Response>): Promise<T> => (await response).json() as Promise<T>;
 
 export const api = {
-  session: () => read<Session>(send('session')),
-  login: (credential: string) => send('auth/google', json('POST', { credential })),
-  logout: () => send('auth/logout', { method: 'POST' }),
-
   reports: () => read<SavedReport[]>(send('reports')),
   report: (id: string) => read<ReportInput>(send(`reports/${id}`)),
   createReport: (report: ReportInput) => read<SavedReport>(send('reports', json('POST', report))),
@@ -80,7 +67,7 @@ export const api = {
     let pdf = await read<Pdf>(send('pdfs', json('POST', { doc, data }, signal)));
     while (pdf.status === 'waiting') pdf = await read<Pdf>(send(`pdfs/${pdf.id}?wait=20`, { signal }));
     if (pdf.status === 'failed') {
-      throw new ApiError(0, 'Não conseguimos gerar este PDF. Ele não contou no seu limite.');
+      throw new ApiError(0, 'Não conseguimos gerar este PDF.');
     }
     return { pdf, file: await (await send(`pdfs/${pdf.id}/file`, { signal })).blob() };
   },

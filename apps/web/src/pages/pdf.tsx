@@ -2,10 +2,10 @@ import { formatDecimal } from '@booster/core';
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { useEffect, useRef, useState } from 'react';
-import { api, ApiError, type Pdf } from '../api.js';
+import { api, type Pdf } from '../api.js';
 import { Icon } from '../icons.js';
 import { go } from '../route.js';
-import { loadSession, useStore } from '../store.js';
+import { useStore } from '../store.js';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -21,7 +21,6 @@ interface Ready {
 
 export default function PdfPage() {
   const report = useStore((state) => state.report)!;
-  const session = useStore((state) => state.session);
   const [ready, setReady] = useState<Ready | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -42,11 +41,9 @@ export default function PdfPage() {
       const document = await loading.promise.catch(() => null);
       if (abort.signal.aborted) dispose();
       else setReady({ pdf, url, document });
-    })()
-      .catch((reason: Error) => {
-        if (!abort.signal.aborted) setError(reason);
-      })
-      .finally(() => void loadSession());
+    })().catch((reason: Error) => {
+      if (!abort.signal.aborted) setError(reason);
+    });
     return () => {
       abort.abort();
       dispose();
@@ -54,8 +51,6 @@ export default function PdfPage() {
   }, [report, attempt]);
 
   const pages = ready?.document?.numPages ?? ready?.pdf.pages ?? 0;
-  const limit = session?.limit;
-  const limitReached = error instanceof ApiError && error.limit;
   return (
     <>
       <header className="top pdf-top">
@@ -71,11 +66,6 @@ export default function PdfPage() {
           </span>
         )}
         <div className="sp" />
-        {limit && (
-          <span className="state">
-            {limit.used} de {limit.max} PDFs {limit.period === 'hour' ? 'nesta hora' : 'neste mês'}
-          </span>
-        )}
         {ready ? (
           <a className="btn pri" href={ready.url} download={`${report.doc.name || 'relatorio'}.pdf`}>
             <Icon name="download" />
@@ -91,18 +81,12 @@ export default function PdfPage() {
       <main className="desk pdf" aria-busy={!ready && !error}>
         {error ? (
           <div className="message">
-            <h1>{limitReached ? 'O limite de PDFs acabou por agora' : 'O PDF não saiu'}</h1>
+            <h1>O PDF não saiu</h1>
             <p>{error.message}</p>
             <div className="row">
-              {limitReached && !session?.user ? (
-                <button className="btn pri" onClick={() => useStore.setState({ login: { then: () => setAttempt((n) => n + 1) } })}>
-                  Entrar
-                </button>
-              ) : (
-                <button className="btn pri" onClick={() => setAttempt((n) => n + 1)}>
-                  Tentar de novo
-                </button>
-              )}
+              <button className="btn pri" onClick={() => setAttempt((n) => n + 1)}>
+                Tentar de novo
+              </button>
               <button className="btn" onClick={() => go('editor')}>
                 Voltar a editar
               </button>

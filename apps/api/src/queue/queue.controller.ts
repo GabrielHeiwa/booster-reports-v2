@@ -3,13 +3,10 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { ConflictException, Controller, HttpCode, type MessageEvent, Post, Sse } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { concatMap, distinctUntilChanged, map, type Observable, retry, share, timer } from 'rxjs';
-import { LimitsService } from '../pdfs/limits.service.js';
-import { apiConfig } from '../shared/config.js';
 import { demoJobId, JOB_OPTIONS, PDF_QUEUE, PRIORITY, type PdfJob } from './jobs.js';
 import { QueueBoard, type QueueSnapshot } from './queue-board.service.js';
 
 const BATCH = 100;
-const MAX_SCREEN_REQUESTS = 5;
 const REFRESH = 300;
 const KEEP_ALIVE = 15_000;
 
@@ -23,7 +20,6 @@ export class QueueController {
 
   constructor(
     private readonly board: QueueBoard,
-    private readonly limits: LimitsService,
     @InjectQueue(PDF_QUEUE) private readonly queue: Queue<PdfJob>,
   ) {
     this.stream = timer(0, REFRESH).pipe(
@@ -46,10 +42,6 @@ export class QueueController {
   async demo(): Promise<void> {
     const busy = () => new ConflictException('Já existe um lote em andamento.');
     if (await this.board.runningBatch()) throw busy();
-    const charge = await this.limits.takeHour(
-      [{ key: 'limit:demo', max: apiConfig().DEMO_HOURLY_LIMIT }],
-      (minutes) => `A demonstração já rodou bastante nesta hora. Tente de novo em ${minutes} min.`,
-    );
     const id = randomBytes(6).toString('hex');
     try {
       if (!(await this.board.startBatch(id, BATCH))) throw busy();
@@ -61,7 +53,6 @@ export class QueueController {
         })),
       );
     } catch (error) {
-      await this.limits.giveBack(charge);
       if ((await this.board.runningBatch()) === id) await this.board.cancelBatch(id);
       throw error;
     }
@@ -73,10 +64,6 @@ export class QueueController {
   async screen(): Promise<void> {
     const batch = await this.board.runningBatch();
     if (!batch) throw new ConflictException('Comece um lote primeiro.');
-    await this.limits.takeHour(
-      [{ key: `limit:demo:${batch}`, max: MAX_SCREEN_REQUESTS }],
-      () => `São até ${MAX_SCREEN_REQUESTS} pedidos avulsos por lote.`,
-    );
     await this.queue.add('demo', { kind: 'demo', batch, index: -1 }, { ...JOB_OPTIONS, priority: PRIORITY.screen });
   }
 

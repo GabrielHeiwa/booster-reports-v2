@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type SavedReport } from '../api.js';
 import { go } from '../route.js';
-import { open, toastError, useStore } from '../store.js';
+import { open, toastError } from '../store.js';
 import { TopBar } from '../top-bar.js';
 
 const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
 export function SavedReports() {
-  const session = useStore((state) => state.session);
-  const userEmail = session?.user?.email;
   const [reports, setReports] = useState<SavedReport[] | null>(null);
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState('');
@@ -17,10 +15,7 @@ export function SavedReports() {
     setError('');
     api.reports().then(setReports, (reason: Error) => setError(reason.message));
   }, []);
-  useEffect(() => {
-    setReports(null);
-    if (userEmail) load();
-  }, [userEmail, load]);
+  useEffect(load, [load]);
 
   const openSaved = async (id: string) => {
     try {
@@ -44,14 +39,7 @@ export function SavedReports() {
       <main className="page">
         <div className="in narrow">
           <h1>Relatórios salvos</h1>
-          {!userEmail ? (
-            <>
-              <p>Entre com a sua conta para guardar relatórios e abrir de qualquer computador.</p>
-              <button className="btn pri" onClick={() => useStore.setState({ login: {} })}>
-                Entrar
-              </button>
-            </>
-          ) : error ? (
+          {error ? (
             <>
               <p className="warn">{error}</p>
               <button className="btn" onClick={load}>

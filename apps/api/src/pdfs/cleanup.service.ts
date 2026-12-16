@@ -1,7 +1,6 @@
 import { Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../shared/prisma.service.js';
 import { StorageService } from '../shared/storage.service.js';
-import { type Charge, LimitsService } from './limits.service.js';
 
 const EVERY = 10 * 60_000;
 const PER_ROUND = 500;
@@ -17,7 +16,6 @@ export class CleanupService implements OnModuleInit, OnApplicationShutdown {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
-    private readonly limits: LimitsService,
   ) {}
 
   onModuleInit(): void {
@@ -48,16 +46,9 @@ export class CleanupService implements OnModuleInit, OnApplicationShutdown {
   }
 
   private async failLost(now: Date): Promise<void> {
-    const lost = await this.prisma.pdf.findMany({
+    await this.prisma.pdf.updateMany({
       where: { status: 'waiting', createdAt: { lte: new Date(now.getTime() - LOST_AFTER) } },
-      take: PER_ROUND,
+      data: { status: 'failed', finishedAt: now },
     });
-    for (const { id, charge } of lost) {
-      const { count } = await this.prisma.pdf.updateMany({
-        where: { id, status: 'waiting' },
-        data: { status: 'failed', finishedAt: now },
-      });
-      if (count) await this.limits.giveBack(charge as unknown as Charge);
-    }
   }
 }

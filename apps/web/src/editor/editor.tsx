@@ -94,7 +94,7 @@ function EditorBar() {
   const canRedo = useStore((state) => state.future.length > 0);
   const saving = useStore((state) => state.saving);
   const saved = useStore(isSaved);
-  const inAccount = useStore((state) => Boolean(state.savedIds[state.report!.key]));
+  const stored = useStore((state) => Boolean(state.savedIds[state.report!.key]));
   return (
     <header className="top">
       <button
@@ -114,7 +114,7 @@ function EditorBar() {
         onChange={(event) => setDoc({ name: event.target.value }, 'name')}
       />
       <span className="state">
-        {saved ? <b>Salvo</b> : inAccount ? 'Mudanças não salvas' : 'Rascunho neste navegador'}
+        {saved ? <b>Salvo</b> : stored ? 'Mudanças não salvas' : 'Rascunho neste navegador'}
       </span>
       <div className="sp" />
       <button className="btn icon quiet" aria-label="Desfazer" title="Desfazer (Ctrl+Z)" disabled={!canUndo} onClick={undo}>

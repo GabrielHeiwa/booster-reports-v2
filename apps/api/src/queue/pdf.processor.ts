@@ -6,7 +6,6 @@ import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import type { Job } from 'bullmq';
 import { PdfRenderer, type RenderedPdf } from '../pdf/pdf-renderer.js';
-import { type Charge, LimitsService } from '../pdfs/limits.service.js';
 import { PrismaService } from '../shared/prisma.service.js';
 import { StorageService } from '../shared/storage.service.js';
 import { type DemoJob, parseDemoJobId, PDF_QUEUE, type PdfJob } from './jobs.js';
@@ -31,7 +30,6 @@ export class PdfProcessor extends WorkerHost implements OnModuleInit, OnApplicat
     private readonly renderer: PdfRenderer,
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
-    private readonly limits: LimitsService,
     private readonly board: QueueBoard,
   ) {
     super();
@@ -136,15 +134,13 @@ export class PdfProcessor extends WorkerHost implements OnModuleInit, OnApplicat
     if (data.kind === 'pdf') await this.giveUp(data.id);
   }
 
-  /** Acabaram as tentativas: avisa quem espera e devolve o que foi descontado do limite. */
+  /** Acabaram as tentativas: avisa quem espera. */
   private async giveUp(id: string): Promise<void> {
     const { count } = await this.prisma.pdf.updateMany({
       where: { id, status: 'waiting' },
       data: { status: 'failed', finishedAt: new Date() },
     });
     if (!count) return;
-    const { charge } = await this.prisma.pdf.findUniqueOrThrow({ where: { id } });
-    await this.limits.giveBack(charge as unknown as Charge);
     await this.storage.remove([StorageService.input(id)]);
   }
 

@@ -9,29 +9,16 @@ datasource db {
   provider = "postgresql"
 }
 
-model User {
-  id        String   @id @default(uuid())
-  googleId  String   @unique
-  email     String
-  name      String
-  picture   String?
-  createdAt DateTime @default(now())
-  reports   Report[]
-  usage     Usage[]
-}
-
 /// Relatório salvo: o desenho e a última planilha usada.
 model Report {
   id        String   @id @default(uuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String
   doc       Json
   data      Json
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([userId, updatedAt])
+  @@index([updatedAt])
 }
 
 enum PdfStatus {
@@ -40,11 +27,9 @@ enum PdfStatus {
   failed
 }
 
-/// PDF pedido por alguém. A linha e o arquivo somem juntos quando o prazo acaba.
+/// PDF pedido. A linha e o arquivo somem juntos quando o prazo acaba.
 model Pdf {
   id         String    @id
-  /// "u:<id>" para conta, "v:<código do navegador>" para visitante.
-  owner      String
   /// Resumo do conteúdo: pedir o mesmo relatório de novo devolve o mesmo arquivo.
   hash       String
   name       String
@@ -53,22 +38,10 @@ model Pdf {
   pages      Int?
   engine     String?
   renderMs   Int?
-  /// O que foi descontado do limite, para devolver se a geração falhar.
-  charge     Json
   createdAt  DateTime  @default(now())
   finishedAt DateTime?
   expiresAt  DateTime
 
-  @@index([owner, hash])
+  @@index([hash])
   @@index([expiresAt])
-}
-
-/// PDFs gerados por conta em cada mês ("2026-12").
-model Usage {
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  month  String
-  count  Int    @default(0)
-
-  @@id([userId, month])
 }

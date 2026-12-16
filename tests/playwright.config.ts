@@ -1,11 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 
-/** Roda contra o sistema no ar (`docker compose up`). O README explica como soltar os limites para o teste. */
+/** Roda contra o sistema no ar (`docker compose up`). */
 export default defineConfig({
   testDir: '.',
   outputDir: '../test-results',
   reporter: 'list',
-  // A fila e os limites são do sistema inteiro: um teste por vez.
+  // A fila é do sistema inteiro: um teste por vez.
   workers: 1,
   use: {
     ...devices['Desktop Chrome'],

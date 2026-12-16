@@ -15,7 +15,7 @@ import {
   suggestMapping,
 } from '@booster/core';
 import { create } from 'zustand';
-import { api, ApiError, type Session } from './api.js';
+import { api, ApiError } from './api.js';
 import { go } from './route.js';
 
 /** Relatório aberto. `key` diz se duas versões do histórico são do mesmo relatório. */
@@ -38,14 +38,11 @@ interface State {
   selected: string | null;
   /** Planilha nova esperando a pessoa conferir as colunas. */
   pending: Pending | null;
-  /** Código na conta de cada relatório já salvo. */
+  /** Código de cada relatório já salvo. */
   savedIds: Record<string, string>;
-  /** A última versão salva na conta. */
+  /** A última versão salva. */
   saved: ReportInput | null;
   saving: boolean;
-  session: Session | null;
-  /** Janela de entrar aberta, e o que fazer depois. */
-  login: { then?: () => void } | null;
   panel: 'data' | 'blocks';
   mobile: 'data' | 'sheet' | 'settings';
   marks: boolean;
@@ -88,8 +85,6 @@ export const useStore = create<State>(() => ({
   savedIds: draft?.savedId ? { [draft.report.key]: draft.savedId } : {},
   saved: draft && !draft.dirty ? draft.report : null,
   saving: false,
-  session: null,
-  login: null,
   panel: 'data',
   mobile: 'sheet',
   marks: true,
@@ -167,7 +162,7 @@ function writeDraft(): void {
   try {
     localStorage.setItem(DRAFT, JSON.stringify(value));
   } catch {
-    if (!draftWarned) toast('Este relatório é grande demais para o rascunho automático. Salve na sua conta.');
+    if (!draftWarned) toast('Este relatório é grande demais para o rascunho automático. Use o botão Salvar.');
     draftWarned = true;
   }
 }
@@ -305,30 +300,11 @@ export function useSheet(): void {
   toast(`${formatDecimal(pending.incoming.rows.length, 0, 0)} linhas no relatório`);
 }
 
-// ---- conta ----
-
-export async function loadSession(): Promise<void> {
-  try {
-    set({ session: await api.session() });
-  } catch {
-    // Sem sessão a tela funciona igual, só não salva na conta.
-  }
-}
-
-export async function logout(): Promise<void> {
-  try {
-    await api.logout();
-    set({ saved: null, savedIds: {} });
-    await loadSession();
-  } catch (error) {
-    toastError(error);
-  }
-}
+// ---- salvar ----
 
 export async function save(): Promise<void> {
-  const { report, savedIds, session, saving } = get();
+  const { report, savedIds, saving } = get();
   if (!report || saving) return;
-  if (!session?.user) return set({ login: { then: () => void save() } });
   set({ saving: true });
   try {
     const input = { doc: report.doc, data: report.data };
@@ -342,12 +318,9 @@ export async function save(): Promise<void> {
       : null;
     const result = updated ?? (await api.createReport(input));
     set((state) => ({ saved: report, savedIds: { ...state.savedIds, [report.key]: result.id } }));
-    toast('Salvo na sua conta');
+    toast('Relatório salvo');
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
-      await loadSession();
-      set({ login: { then: () => void save() } });
-    } else toastError(error);
+    toastError(error);
   } finally {
     set({ saving: false });
   }

@@ -15,7 +15,7 @@ x-backend: &backend
   S3_SECRET_KEY: ${S3_SECRET_KEY:?rode ./infra/new-env.sh}
 
 services:
-  # A única porta aberta para fora.
+  # A única porta aberta, e só para esta máquina: sem login, quem chega nela vê tudo.
   traefik:
     <<: *service
     image: traefik:v3.8.2
@@ -24,9 +24,9 @@ services:
       - --providers.file.filename=/etc/traefik/routes.yml
       - --global.checknewversion=false
       - --global.sendanonymoususage=false
-    ports: ['${BOOSTER_BIND:-127.0.0.1}:${BOOSTER_PORT:-8088}:8080']
+    ports: ['127.0.0.1:${BOOSTER_PORT:-8088}:8080']
     volumes: ['./infra/traefik/routes.yml:/etc/traefik/routes.yml:ro']
-    networks: [edge]
+    networks: [entry, local-edge]
     read_only: true
     cap_drop: [ALL]
     mem_limit: 128m
@@ -34,7 +34,7 @@ services:
   web:
     <<: *service
     build: { context: ., dockerfile: infra/Dockerfile, target: web }
-    networks: [edge]
+    networks: [local-edge]
     cap_drop: [ALL]
     mem_limit: 64m
 
@@ -45,13 +45,7 @@ services:
     init: true
     environment:
       <<: *backend
-      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8088}
-      SESSION_SECRET: ${SESSION_SECRET:?rode ./infra/new-env.sh}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      VISITOR_HOURLY_LIMIT: ${VISITOR_HOURLY_LIMIT:-5}
-      IP_HOURLY_LIMIT: ${IP_HOURLY_LIMIT:-20}
-      ACCOUNT_MONTHLY_LIMIT: ${ACCOUNT_MONTHLY_LIMIT:-200}
-      DEMO_HOURLY_LIMIT: ${DEMO_HOURLY_LIMIT:-6}
+      PUBLIC_URL: http://localhost:${BOOSTER_PORT:-8088}
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 10s
@@ -61,7 +55,7 @@ services:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
       storage: { condition: service_healthy }
-    networks: [edge, data]
+    networks: [local-edge, data]
     read_only: true
     cap_drop: [ALL]
     mem_limit: 512m
@@ -113,7 +107,7 @@ services:
       POSTGRES_USER: booster
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: booster
-    volumes: ['postgres:/var/lib/postgresql']
+    volumes: ['local-postgres:/var/lib/postgresql']
     healthcheck:
       test: [CMD, pg_isready, --username=booster, --host=127.0.0.1]
       interval: 10s
@@ -127,7 +121,7 @@ services:
     image: redis:8.6-alpine
     # `noeviction`: com a memória cheia, recusar é melhor do que perder pedido da fila.
     command: [redis-server, --appendonly, 'yes', --maxmemory, 192mb, --maxmemory-policy, noeviction]
-    volumes: ['redis:/data']
+    volumes: ['local-redis:/data']
     healthcheck:
       test: [CMD, redis-cli, ping]
       interval: 10s
@@ -144,7 +138,7 @@ services:
     environment:
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
-    volumes: ['storage:/data']
+    volumes: ['local-storage:/data']
     healthcheck:
       test: [CMD, curl, --silent, --fail, 'http://127.0.0.1:8333/healthz']
       interval: 10s
@@ -154,11 +148,12 @@ services:
     mem_limit: 512m
 
 networks:
-  edge:
+  entry:
+  local-edge: { internal: true }
   data: { internal: true }
   render: { internal: true }
 
 volumes:
-  postgres:
-  redis:
-  storage:
+  local-postgres:
+  local-redis:
+  local-storage:

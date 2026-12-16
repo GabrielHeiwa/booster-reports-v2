@@ -1,6 +1,5 @@
 import { Logo } from './icons.js';
 import { go, type Route, useRoute } from './route.js';
-import { logout, useStore } from './store.js';
 
 const AREAS: [Route, string][] = [
   ['modelos', 'Modelos'],
@@ -11,7 +10,6 @@ const AREAS: [Route, string][] = [
 /** Barra das telas fora do editor. */
 export function TopBar() {
   const route = useRoute();
-  const user = useStore((state) => state.session?.user);
   return (
     <header className="top">
       <div className="brand">
@@ -25,19 +23,6 @@ export function TopBar() {
           </button>
         ))}
       </nav>
-      <div className="sp" />
-      {user ? (
-        <>
-          <span className="state">{user.name}</span>
-          <button className="btn" onClick={() => void logout()}>
-            Sair
-          </button>
-        </>
-      ) : (
-        <button className="btn" onClick={() => useStore.setState({ login: {} })}>
-          Entrar
-        </button>
-      )}
     </header>
   );
 }

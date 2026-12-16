@@ -1,11 +1,10 @@
 import { Component, lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { Editor } from './editor/editor.js';
-import { LoginDialog } from './login.js';
 import { Home } from './pages/home.js';
 import { QueuePage } from './pages/queue.js';
 import { SavedReports } from './pages/saved-reports.js';
 import { useRoute } from './route.js';
-import { forgetDraft, loadSession, useStore } from './store.js';
+import { forgetDraft, useStore } from './store.js';
 
 // O leitor de PDF é pesado e só esta tela usa.
 const PdfPage = lazy(() => import('./pages/pdf.js'));
@@ -13,7 +12,6 @@ const PdfPage = lazy(() => import('./pages/pdf.js'));
 export function App() {
   const route = useRoute();
   const hasReport = useStore((state) => state.report !== null);
-  useEffect(() => void loadSession(), []);
 
   const needsReport = route === 'editor' || route === 'pdf';
   return (
@@ -33,7 +31,6 @@ export function App() {
       ) : (
         <Home />
       )}
-      <LoginDialog />
       <Toast />
     </Recovery>
   );

@@ -2,7 +2,7 @@
 
 [Português](README.md)
 
-A report editor that runs in the browser. Pick a template, bring your spreadsheet and download the PDF. Nothing to install, no code to write. The interface is in Portuguese; English comes later.
+A report editor that runs in the browser. Pick a template, bring your spreadsheet and download the PDF. No code to write. For now it runs only on your own machine, with no sign-in and no outside service. The interface is in Portuguese; English comes later.
 
 ![Editor with a delivery manifest open](docs/editor.png)
 
@@ -13,7 +13,7 @@ A report editor that runs in the browser. Pick a template, bring your spreadshee
 - **CSV or JSON data:** the system matches your columns to the ones the report uses, and you confirm.
 - **Calculations between totals** and **one copy per person**, per destination or per any other column.
 - **PDFs of up to 10,000 rows**, with the table header repeated on every page.
-- **Without an account:** 5 PDFs per hour, deleted after 1 hour. **With a Google account:** saved reports and 200 PDFs per month, kept for 7 days.
+- **Saved reports** in the database on your machine, no account needed. PDFs are kept for 7 days.
 
 ## Run it
 
@@ -24,7 +24,9 @@ You need Docker with Compose, on x86-64 Linux or WSL.
 docker compose up -d --build
 ```
 
-Open http://localhost:8088. Google sign-in stays off until you set `GOOGLE_CLIENT_ID` in `.env`. The authorized origin at Google must match `PUBLIC_URL`.
+Open http://localhost:8088. The internet is only needed to build the images; after that, everything works offline.
+
+There is no sign-in: anyone using this computer sees every saved report. That is why the port only opens to the machine itself. Do not expose it to the network.
 
 ## How it works
 
@@ -46,11 +48,11 @@ flowchart LR
 - **One renderer.** `packages/core` turns a report into HTML. The editor, the PDF and the tests share that code, so the page on screen is the page on paper.
 - **The server never accepts HTML.** It receives the report structure, validates it with Zod and renders it itself. Neither engine runs JavaScript or reaches the internet.
 - **Two PDF engines behind one interface.** [Fagus](https://github.com/nforst/fagus), written in Rust, does the work. If it fails or runs out of time, the same job goes to Chromium through [Gotenberg](https://gotenberg.dev).
-- **Priority queue.** People waiting on screen go ahead of batches. If a worker dies, its job returns to the queue. Each job gets up to 3 attempts, and failures do not count against the limit.
+- **Priority queue.** People waiting on screen go ahead of batches. If a worker dies, its job returns to the queue. Each job gets up to 3 attempts.
 
 The **Fila** (queue) screen shows this live: generate 100 PDFs, ask for one in the middle and kill a worker.
 
-![Queue with a batch of 100 PDFs running](docs/fila.png)
+![Queue with all 100 PDFs completed after a worker failure](docs/fila.png)
 
 ## Performance
 
@@ -75,13 +77,11 @@ pnpm check   # types
 pnpm test    # unit tests
 ```
 
-The browser tests run against the live stack. They generate many PDFs, so raise the per-address limit first:
+The browser tests run against the live stack:
 
 ```sh
 pnpm exec playwright install chromium
-IP_HOURLY_LIMIT=100000 DEMO_HOURLY_LIMIT=1000 docker compose up -d
 pnpm test:e2e
-docker compose up -d   # back to the normal limits
 ```
 
 | Folder | Contents |
@@ -96,7 +96,8 @@ docker compose up -d   # back to the normal limits
 
 1. API to generate PDFs from other systems, report versions and an Advanced tab with HTML and CSS.
 2. Data from APIs and PostgreSQL.
-3. Invites, roles and limited AI help.
+3. Limited AI help.
+4. Going online, with sign-in, usage limits, invites and roles.
 
 ## License
 
