@@ -35,7 +35,7 @@ export const Icon = ({ name }: { name: keyof typeof PATHS }) => (
 
 export const Logo = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M5 2h14a2 2 0 012 2v18l-3-2-3 2-3-2-3 2-3-2-3 2V4a2 2 0 012-2z" fill="#1f3f8c" />
+    <path d="M5 2h14a2 2 0 012 2v18l-3-2-3 2-3-2-3 2-3-2-3 2V4a2 2 0 012-2z" fill="var(--fill)" />
     <path d="M7 7h10M7 11.5h6" stroke="#fff" strokeWidth="2" />
     <path d="M7 16h10" stroke="#ffe27a" strokeWidth="2.6" />
   </svg>

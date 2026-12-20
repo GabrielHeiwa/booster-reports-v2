@@ -4,7 +4,10 @@
 
 Editor de relatórios no navegador. Você escolhe um modelo, traz a sua planilha e baixa o PDF, sem escrever código. Por enquanto ele roda só na sua máquina, sem login e sem depender de serviço de fora.
 
-![Editor com um romaneio de carga aberto](docs/editor.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/editor-escuro.png">
+  <img alt="Editor com um romaneio de carga aberto" src="docs/editor.png">
+</picture>
 
 ## O que já faz
 
@@ -13,6 +16,7 @@ Editor de relatórios no navegador. Você escolhe um modelo, traz a sua planilha
 - **Planilha CSV ou JSON:** o sistema liga as colunas da sua planilha às do relatório e você confere.
 - **Contas entre totais** e **uma via por pessoa**, por destino ou por qualquer outra coluna.
 - **PDF de até 10.000 linhas**, com o título da tabela repetido em cada página.
+- **Tema claro e escuro**, conforme o computador. O PDF sai sempre claro.
 - **Relatórios salvos** no banco da própria máquina, sem criar conta. Os PDFs ficam guardados por 7 dias.
 
 ## Rodar na sua máquina
@@ -52,7 +56,10 @@ flowchart LR
 
 A tela **Fila** mostra tudo isso ao vivo: gere 100 PDFs, peça um no meio e derrube um gerador.
 
-![Fila com os 100 PDFs prontos após a queda de um gerador](docs/fila.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/fila-escuro.png">
+  <img alt="Fila com os 100 PDFs prontos após a queda de um gerador" src="docs/fila.png">
+</picture>
 
 ## Desempenho
 

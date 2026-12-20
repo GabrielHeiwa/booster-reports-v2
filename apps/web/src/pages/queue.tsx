@@ -32,11 +32,11 @@ interface Snapshot {
 }
 
 const CELLS = [
-  { color: '#dbe2e6', name: 'Na fila' },
-  { color: '#ffc928', name: 'Gerando' },
-  { color: '#1f3f8c', name: 'Prontos' },
-  { color: '#c2452d', name: 'Voltaram para a fila' },
-  { color: '#18222e', name: 'Falharam' },
+  { color: 'var(--q-wait)', name: 'Na fila' },
+  { color: 'var(--q-run)', name: 'Gerando' },
+  { color: 'var(--q-done)', name: 'Prontos' },
+  { color: 'var(--q-back)', name: 'Voltaram para a fila' },
+  { color: 'var(--q-fail)', name: 'Falharam' },
 ];
 const DEMO_SIZE = 100;
 const seconds = (ms: number) => (ms < 100 ? 'menos de 0,1 s' : `${formatDecimal(ms / 1000, 1, 1)} s`);
