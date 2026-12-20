@@ -4,7 +4,10 @@
 
 A report editor that runs in the browser. Pick a template, bring your spreadsheet and download the PDF. No code to write. For now it runs only on your own machine, with no sign-in and no outside service. The interface is in Portuguese; English comes later.
 
-![Editor with a delivery manifest open](docs/editor.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/editor-escuro.png">
+  <img alt="Editor with a delivery manifest open" src="docs/editor.png">
+</picture>
 
 ## What it does today
 
@@ -13,6 +16,7 @@ A report editor that runs in the browser. Pick a template, bring your spreadshee
 - **CSV or JSON data:** the system matches your columns to the ones the report uses, and you confirm.
 - **Calculations between totals** and **one copy per person**, per destination or per any other column.
 - **PDFs of up to 10,000 rows**, with the table header repeated on every page.
+- **Light and dark theme**, following the computer. The PDF is always light.
 - **Saved reports** in the database on your machine, no account needed. PDFs are kept for 7 days.
 
 ## Run it
@@ -52,7 +56,10 @@ flowchart LR
 
 The **Fila** (queue) screen shows this live: generate 100 PDFs, ask for one in the middle and kill a worker.
 
-![Queue with all 100 PDFs completed after a worker failure](docs/fila.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/fila-escuro.png">
+  <img alt="Queue with all 100 PDFs completed after a worker failure" src="docs/fila.png">
+</picture>
 
 ## Performance
 
